@@ -63,22 +63,32 @@ async function stats() {
   return { totalKeys: Object.keys(loadFallback()).length };
 }
 
+const PREFIX = "vnhax-";
+
 function genCode(days) {
-  const id = crypto.randomBytes(5).toString("hex").toUpperCase();
+  const id = crypto.randomBytes(5).toString("hex").slice(0, 9);
   const exp = Date.now() + days * 86400000;
-  return { code: id + "-" + exp.toString(36).toUpperCase() + "-" + sign(id + exp), exp };
+  const expPart = exp.toString(16).padStart(11, "0");
+  const sig = sign(id + exp).toLowerCase();
+  return { code: PREFIX + id + expPart + sig, exp };
 }
 
 async function verifyCode(raw) {
-  const code = String(raw || "").trim().toUpperCase();
-  const parts = code.split("-");
-  if (parts.length !== 3) return { ok: false, msg: "格式不对，应为 3 段，用短横线连接" };
+  const input = String(raw || "").trim();
+  if (!input.toLowerCase().startsWith(PREFIX)) {
+    return { ok: false, msg: "卡密格式不对，应以 vnhax- 开头" };
+  }
 
-  const id = parts[0];
-  const exp = parseInt(parts[1], 36);
-  const sig = parts[2];
+  const body = input.slice(PREFIX.length).toLowerCase().replace(/[\s-]/g, "");
+  if (body.length !== 32) {
+    return { ok: false, msg: "卡密长度不对，应为 vnhax- 加 32 位，共 38 位" };
+  }
 
-  if (!exp || sign(id + exp) !== sig) return { ok: false, msg: "卡密无效，签名校验失败" };
+  const id = body.slice(0, 9);
+  const exp = parseInt(body.slice(9, 20), 16);
+  const sig = body.slice(20, 32);
+
+  if (!exp || sign(id + exp).toLowerCase() !== sig) return { ok: false, msg: "卡密无效，签名校验失败" };
   if (Date.now() > exp) return { ok: false, msg: "卡密已过期" };
 
   const ttl = Math.floor((exp - Date.now()) / 1000);
@@ -158,10 +168,10 @@ pre{background:#0c0e12;border:1px solid var(--line);border-radius:10px;padding:1
 
   <div class="box">
     <label>校验卡密</label>
-    <input id="code" placeholder="粘贴卡密">
+    <input id="code" placeholder="vnhax- 开头的卡密">
     <button onclick="check()">验证</button>
     <pre id="res" style="display:none"></pre>
-    <div class="hint">验证通过后该卡密即被核销，再次验证会提示已使用。</div>
+    <div class="hint">卡密以 vnhax- 开头，共 38 位连续字符。验证通过后即被核销，再次验证会提示已使用。</div>
   </div>
 </div>
 <script>
