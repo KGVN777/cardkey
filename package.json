@@ -1,7 +1,7 @@
 {
-  "name": "node-app",
+  "name": "cardkey",
   "version": "1.0.0",
-  "description": "simple node server",
+  "description": "卡密生成与校验服务",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
